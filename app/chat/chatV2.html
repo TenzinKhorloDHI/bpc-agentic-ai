@@ -1,0 +1,571 @@
+<style>
+/* Ask POIMS. Two states on .c2[data-state]: "home" (centred welcome, large composer, suggestion cards) and
+   "chat" (conversation with the composer docked underneath). Colours are the existing POIMS teal palette. */
+.c2{--ink:#14302b;--muted:#5b6f6a;--faint:#869692;--line:#d8e2df;--bg:#f2f6f5;--card:#fff;--teal:#0f766e;--teal-dark:#0b5c55;--teal-soft:#dff1ee;--red:#b42318;--red-soft:#fde8e6;
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;
+  /* Fill index.html's #content box: pull out by its 18px padding and take its min-height (one screen below the top bar). */
+  margin:-18px;padding:18px;min-height:inherit}
+.c2 *{box-sizing:border-box}
+.c2 h1,.c2 h2,.c2 h3{font-family:inherit}   /* w3.css sets headings to Segoe UI/Arial */
+.c2 .wrap{width:100%;max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:14px;flex:1;min-height:0}
+.c2 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.c2 button{font:inherit;color:var(--ink);cursor:pointer}
+.c2 button:focus-visible,.c2 select:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+/* chat-state header */
+.c2 .bar{display:none;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.c2 .bar h1{font-size:16px;font-weight:600;margin:0;flex:1;display:flex;align-items:center;gap:8px}
+.c2 .bar h1 .i{color:var(--teal)}
+.c2 .ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px}
+.c2 .ghost:hover{border-color:var(--teal);color:var(--teal)}
+.c2[data-state="chat"] .bar{display:flex}
+
+/* welcome */
+.c2 .hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding-top:7vh}
+.c2 .tile{width:52px;height:52px;border-radius:13px;background:var(--teal-soft);border:1px solid #cfe7e2;display:grid;place-items:center;color:var(--teal);margin-bottom:10px}
+.c2 .tile .i{width:24px;height:24px;stroke-width:1.6}
+.c2 .hero h2{font-size:clamp(22px,2.8vw,30px);line-height:1.2;letter-spacing:-.02em;font-weight:500;color:var(--ink);margin:0;text-wrap:balance}
+.c2 .hero p{color:var(--muted);font-size:14.5px;margin:0 0 22px}
+.c2[data-state="chat"] .hero,.c2[data-state="chat"] .cards,.c2[data-state="chat"] .more{display:none}
+
+/* conversation */
+.c2 .log{display:none;flex-direction:column;gap:18px;overflow-y:auto;min-height:280px;max-height:calc(100vh - 290px);padding:6px 2px 10px}
+.c2[data-state="chat"] .log{display:flex;flex:1}
+.c2 .msg{min-width:0;max-width:100%}
+.c2 .msg.user{align-self:flex-end;max-width:min(620px,88%);background:var(--teal);color:#fff;padding:9px 14px;border-radius:16px 16px 4px 16px;white-space:pre-wrap}
+.c2 .msg.user .stag{display:block;font-size:11.5px;opacity:.85;margin-top:3px}
+.c2 .msg.bot{align-self:stretch;display:flex;gap:10px}
+.c2 .msg.bot .av{width:28px;height:28px;border-radius:8px;background:var(--teal-soft);color:var(--teal);display:grid;place-items:center;flex:none;margin-top:1px}
+.c2 .msg.bot .av .i{width:16px;height:16px}
+.c2 .msg.bot .body{flex:1;min-width:0}
+.c2 .msg.err{align-self:flex-start;background:var(--red-soft);color:var(--red);padding:9px 14px;border-radius:12px}
+.c2 .msg.err button{margin-left:6px;background:#fff;border:1px solid #f3c1bb;border-radius:6px;padding:3px 10px;color:var(--red)}
+.c2 .msg p{margin:0 0 8px}.c2 .msg p:last-child{margin:0}
+.c2 .msg ul,.c2 .msg ol{margin:4px 0 8px;padding-left:20px}
+.c2 .msg code{background:#e7eeec;padding:0 4px;border-radius:3px;font-size:12.5px}
+.c2 .tw{overflow-x:auto;margin:6px 0}
+.c2 .msg table{border-collapse:collapse;font-size:13px;background:#fff}
+.c2 .msg th,.c2 .msg td{border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top}
+.c2 .msg th{background:#f6f9f8;font-weight:600}
+.c2 .src{font-size:11.5px;color:var(--muted);margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+.c2 .typing .body{color:var(--muted);display:flex;align-items:center;gap:8px;padding-top:4px}
+.c2 .dots{display:inline-flex;gap:3px}.c2 .dots i{width:5px;height:5px;border-radius:50%;background:var(--teal);opacity:.35;animation:c2dot 1.2s infinite}
+.c2 .dots i:nth-child(2){animation-delay:.2s}.c2 .dots i:nth-child(3){animation-delay:.4s}
+@keyframes c2dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.c2 .dots i{animation:none;opacity:.6}}
+
+/* composer */
+.c2 .notice{background:var(--red-soft);color:var(--red);border-radius:10px;padding:9px 14px}
+.c2 .composer{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 10px 18px;box-shadow:0 1px 2px rgba(20,48,43,.04);transition:border-color .15s,box-shadow .15s}
+.c2 .composer:focus-within{border-color:#9fcfc7;box-shadow:0 0 0 4px rgba(15,118,110,.08)}
+.c2 textarea{display:block;width:100%;border:0;outline:0;resize:none;background:transparent;font:inherit;font-size:15px;color:var(--ink);min-height:72px;max-height:200px;padding:2px 0}
+.c2 textarea::placeholder{color:var(--faint)}
+.c2[data-state="chat"] textarea{min-height:26px;font-size:15px}
+.c2 .row{display:flex;align-items:center;gap:10px;margin-top:8px}
+.c2 .scope{position:relative;display:inline-flex;align-items:center;gap:6px;color:var(--ink);border-radius:8px;padding:5px 8px;margin-left:-8px}
+.c2 .scope:hover{background:var(--bg)}
+.c2 .scope .i{color:var(--faint)}
+.c2 .scope select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;font-weight:400;color:var(--ink);padding-right:18px;cursor:pointer;max-width:210px}
+.c2 .scope .chev{position:absolute;right:8px;pointer-events:none;width:14px;height:14px}
+.c2 .model{margin-left:auto;font-size:12.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c2 .model.off{color:var(--red)}
+.c2 .send{width:38px;height:38px;border-radius:10px;border:0;background:var(--teal);color:#fff;display:grid;place-items:center;flex:none;transition:background .15s,opacity .15s}
+.c2 .send:hover:not(:disabled){background:var(--teal-dark)}
+.c2 .send:disabled{opacity:.4;cursor:default}
+.c2 .send .i{width:18px;height:18px;stroke-width:2.2}
+.c2 .hint{text-align:center;font-size:12.5px;color:var(--faint);margin:0}
+
+/* suggestions */
+.c2 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:22px}
+.c2 .card{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 18px;display:flex;flex-direction:column;gap:4px;transition:border-color .15s,box-shadow .15s}
+.c2 .card:hover{border-color:#9fcfc7;box-shadow:0 2px 10px rgba(20,48,43,.06)}
+.c2 .card > .i{color:var(--teal);opacity:.8;margin-bottom:10px;width:19px;height:19px;stroke-width:1.6}
+.c2 .card b{display:flex;align-items:center;justify-content:space-between;font-size:14.5px;font-weight:500;gap:8px}
+.c2 .card b .i{color:var(--faint);width:15px;height:15px;transition:transform .15s}
+.c2 .card:hover b .i{transform:translateX(2px);color:var(--teal)}
+.c2 .card span{color:var(--faint);font-size:13px}
+.c2 .more{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 14px;font-size:12.5px;color:var(--faint);margin-top:4px}
+.c2 .more button{background:none;border:0;padding:2px 0;color:var(--muted);font-size:12.5px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.c2 .more button:hover{color:var(--teal);text-decoration-color:currentColor}
+
+/* charts and downloads under an answer */
+.c2 .chart{margin:10px 0 4px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.c2 .chart h3{margin:0;font-size:14px}
+.c2 .chart .csub{font-size:12px;color:var(--muted);margin:1px 0 6px}
+.c2 .chart .cbox{position:relative;width:100%}
+.c2 .chart .cnote{font-size:11.5px;color:var(--muted);margin:6px 0 0}
+.c2 .chart details summary{cursor:pointer;color:var(--teal);font-size:12px;margin-top:4px}
+.c2 .chart details table{margin-top:6px}
+.c2 .chart .cerr{font-size:12px;color:var(--red)}
+.c2 .file{margin:10px 0 4px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.c2 .file .fhead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.c2 .file .ficon{width:34px;height:40px;border-radius:4px;background:#1d6f42;color:#fff;font:700 11px/40px system-ui;text-align:center;flex:none}
+.c2 .file .ficon.doc{background:#1d4ed8}
+.c2 .file .fbtns{display:flex;flex-wrap:wrap;gap:6px}
+.c2 .file .fname{font-weight:600;word-break:break-word;flex:1 1 200px}
+.c2 .file .fmeta{font-size:12px;color:var(--muted)}
+.c2 .file ul{margin:0;padding-left:18px;font-size:12.5px}
+.c2 .file button{border-radius:8px;border:1px solid var(--line);background:#fff;padding:6px 12px}
+.c2 .file button:hover{border-color:var(--teal)}
+.c2 .file button.primary{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.c2 .file button:disabled{opacity:.55;cursor:default}
+.c2 .ferr{font-size:12px;color:var(--red)}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="c2i-chat" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+  <symbol id="c2i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="c2i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="c2i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="c2i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="c2i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="c2i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></symbol>
+  <symbol id="c2i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="c2i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+  <symbol id="c2i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+
+<div class="c2" id="c2root" data-state="home">
+  <div class="wrap">
+    <div class="bar">
+      <h1><svg class="i"><use href="#c2i-chat"/></svg>Ask POIMS</h1>
+      <button type="button" class="ghost" id="c2clear"><svg class="i"><use href="#c2i-plus"/></svg>New chat</button>
+    </div>
+
+    <div class="hero" id="c2empty">
+      <div class="tile"><svg class="i"><use href="#c2i-chat"/></svg></div>
+      <h2>Your outage data, a question away.</h2>
+      <p>Start with a question. We’ll work it out from the outage database.</p>
+    </div>
+
+    <div class="log" id="c2log" aria-live="polite"></div>
+    <div class="notice" id="c2notice" hidden></div>
+
+    <form class="composer" id="c2form">
+      <textarea id="c2input" rows="1" maxlength="950" aria-label="Your question" placeholder="Ask anything about outages, feeders or reliability…"></textarea>
+      <div class="row">
+        <label class="scope" title="Limit answers to one division">
+          <svg class="i"><use href="#c2i-map"/></svg>
+          <select id="c2div" aria-label="Division"><option value="">All divisions</option></select>
+          <svg class="i chev"><use href="#c2i-down"/></svg>
+        </label>
+        <span class="model" id="c2badge">Connecting…</span>
+        <button class="send" type="submit" id="c2send" aria-label="Send" disabled><svg class="i"><use href="#c2i-up"/></svg></button>
+      </div>
+    </form>
+    <p class="hint">Answers use the outage database. Check key figures on the dashboard.</p>
+
+    <div class="cards" id="c2chips">
+      <button type="button" class="card" data-q="Give me an overview of last month: trips, outage hours, SAIFI and SAIDI, compared with the month before.">
+        <svg class="i"><use href="#c2i-cal"/></svg>
+        <b>Last month at a glance <svg class="i"><use href="#c2i-arrow"/></svg></b>
+        <span>Trips, outage hours, SAIFI and SAIDI</span>
+      </button>
+      <button type="button" class="card" data-q="Which feeders had the most fault trips in the last 90 days, and which of them have repeat faults?">
+        <svg class="i"><use href="#c2i-alert"/></svg>
+        <b>Problem feeders <svg class="i"><use href="#c2i-arrow"/></svg></b>
+        <span>Worst feeders and repeat faults</span>
+      </button>
+      <button type="button" class="card" data-q="Forecast monthly trips for the next 6 months.">
+        <svg class="i"><use href="#c2i-trend"/></svg>
+        <b>What's next? <svg class="i"><use href="#c2i-arrow"/></svg></b>
+        <span>Forecast trips for the next 6 months</span>
+      </button>
+    </div>
+    <div class="more" id="c2more">
+      <span>Or try:</span>
+      <button type="button" data-q="Graph SAIDI by month for the last 12 months.">SAIDI trend</button>
+      <button type="button" data-q="Give me an Excel file of all trips last month.">Excel of last month's trips</button>
+      <button type="button" data-q="Write a PDF report on outages last month.">PDF report</button>
+      <button type="button" data-q="Check last month's trips: do the remarks match the outage type and root cause? Suggest new categories where nothing fits.">Check categories</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var history = [], busy = false;
+  var PAGE_BUILD = '<?= CHAT_BUILD ?>';   // filled in by Apps Script when the page is served
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function sid() {
+    try { var ns = window.__POIMS_NS__; if (ns && ns.App && ns.App.sessionId) return ns.App.sessionId; } catch (e) {}
+    if (window.SESSION_ID_INJECT) return String(window.SESSION_ID_INJECT).trim();
+    try { var s = JSON.parse(localStorage.getItem('poimsSession') || 'null'); if (s && s.sessionId) return s.sessionId; } catch (e) {}
+    return '';
+  }
+  /* small, safe markdown: escape first, then bold, italics, code, lists, pipe tables, paragraphs */
+  function inline(t) { return t.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, '$1<i>$2</i>'); }
+  function md(src) {
+    var lines = esc(src).split('\n'), out = [], i = 0;
+    while (i < lines.length) {
+      var l = lines[i];
+      if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+        var cells = function (r) { return r.trim().replace(/^\||\|$/g, '').split('|').map(function (c) { return inline(c.trim()); }); };
+        var h = cells(l), rows = []; i += 2;
+        while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { rows.push(cells(lines[i])); i++; }
+        out.push('<div class="tw"><table><thead><tr>' + h.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
+        continue;
+      }
+      if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
+        var ordered = /^\s*\d+\./.test(l), items = [];
+        while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) { items.push('<li>' + inline(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, '')) + '</li>'); i++; }
+        out.push((ordered ? '<ol>' : '<ul>') + items.join('') + (ordered ? '</ol>' : '</ul>'));
+        continue;
+      }
+      if (/^#{1,4}\s+/.test(l)) { out.push('<p><b>' + inline(l.replace(/^#{1,4}\s+/, '')) + '</b></p>'); i++; continue; }
+      if (!l.trim()) { i++; continue; }
+      var para = [l]; i++;
+      while (i < lines.length && lines[i].trim() && !/^\s*(\||[-*]\s|\d+\.\s|#)/.test(lines[i])) { para.push(lines[i]); i++; }
+      out.push('<p>' + inline(para.join('<br>')) + '</p>');
+    }
+    return out.join('');
+  }
+  function add(cls, html) {
+    $('c2root').setAttribute('data-state', 'chat');
+    var d = document.createElement('div'); d.className = 'msg ' + cls;
+    d.innerHTML = /\bbot\b/.test(cls) ? '<div class="av"><svg class="i"><use href="#c2i-chat"/></svg></div><div class="body">' + html + '</div>' : html;
+    $('c2log').appendChild(d);
+    $('c2log').scrollTop = $('c2log').scrollHeight; return d;
+  }
+  /* Where charts, downloads and errors go inside an answer: its body, just above the "Worked out with" line. */
+  function place(bubble, el) { var body = bubble.querySelector('.body') || bubble; body.insertBefore(el, body.querySelector(':scope > .src')); }
+  function sources(tools) {
+    if (!tools || !tools.length) return '';
+    var seen = {}, parts = [];
+    tools.forEach(function (t) {
+      var label = t.name.replace(/_/g, ' ') + (t.period ? ' (' + t.period.division + ', ' + t.period.from + ' to ' + t.period.to + ')' : '') + (t.error ? ' – error' : '');
+      if (!seen[label]) { seen[label] = 1; parts.push(esc(label)); }
+    });
+    return '<div class="src">Worked out with: ' + parts.join('; ') + '</div>';
+  }
+  function gs(fn) {
+    var args = [].slice.call(arguments, 1);
+    return new Promise(function (ok, fail) { var r = google.script.run.withSuccessHandler(ok).withFailureHandler(fail); r[fn].apply(r, args); });
+  }
+
+  /* ---------- charts (specs come from the chart tool; every value was computed on the server) ---------- */
+  var charts = [], PALETTE = ['#0f766e', '#1d4ed8', '#d97706', '#6d28d9', '#be185d', '#4d7c0f'];
+  function loadChartLib() {
+    return new Promise(function (ok, fail) {
+      if (window.Chart) return ok();
+      var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
+      s.onload = ok; s.onerror = function () { fail(new Error('Could not load the chart library.')); }; document.head.appendChild(s);
+    });
+  }
+  function fmt(v, dp) { return v == null ? '–' : Number(v).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: dp == null ? 2 : dp }); }
+  function dataTable(c) {
+    var cols = c.series.map(function (s) { return s.name; }).concat(c.band ? ['80% low', '80% high'] : []);
+    var rows = c.labels.map(function (l, i) {
+      var vals = c.series.map(function (s) { return s.values[i]; }).concat(c.band ? [c.band.low[i], c.band.high[i]] : []);
+      if (vals.every(function (v) { return v == null; })) return '';
+      return '<tr><td>' + esc(l) + '</td>' + vals.map(function (v) { return '<td>' + fmt(v, c.dp) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    return '<details><summary>Show data</summary><div class="tw"><table><thead><tr><th></th>' + cols.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div></details>';
+  }
+  function chartConfig(c) {
+    var ds = [], kind = c.kind, many = c.series.length > 1;
+    if (c.band) {
+      ds.push({ label: c.band.name + ' (low)', data: c.band.low, borderWidth: 0, pointRadius: 0, fill: false, hidden: false });
+      ds.push({ label: c.band.name, data: c.band.high, borderWidth: 0, pointRadius: 0, fill: '-1', backgroundColor: 'rgba(15,118,110,0.15)' });
+    }
+    c.series.forEach(function (s, i) {
+      var col = PALETTE[i % PALETTE.length];
+      if (kind === 'doughnut') { ds.push({ label: s.name, data: s.values, backgroundColor: c.labels.map(function (_, j) { return PALETTE[j % PALETTE.length]; }) }); return; }
+      var d = { label: s.name, data: s.values, borderColor: s.dashed ? '#0f766e' : col, backgroundColor: col };
+      if (kind === 'line') { d.backgroundColor = 'transparent'; d.cubicInterpolationMode = 'monotone'; d.pointRadius = 2.5; d.borderWidth = 2; d.spanGaps = false; if (s.dashed) d.borderDash = [6, 4]; }
+      else { d.borderRadius = 3; d.maxBarThickness = 28; }
+      ds.push(d);
+    });
+    var hbar = kind === 'hbar', stacked = kind === 'stacked';
+    var valueAxis = { beginAtZero: kind !== 'line' || !c.band, title: { display: !!(hbar ? c.x_label : c.y_label), text: hbar ? c.x_label : c.y_label }, stacked: stacked, ticks: { callback: function (v) { return fmt(v, c.dp); } } };
+    var labelAxis = { stacked: stacked, title: { display: !!(!hbar && c.x_label && c.time), text: c.x_label }, ticks: { autoSkip: !hbar, maxRotation: 0 } };
+    return {
+      type: kind === 'line' ? 'line' : kind === 'doughnut' ? 'doughnut' : 'bar',
+      data: { labels: c.labels, datasets: ds },
+      options: {
+        responsive: true, maintainAspectRatio: false, indexAxis: hbar ? 'y' : 'x', animation: false,
+        interaction: { mode: kind === 'doughnut' ? 'nearest' : 'index', intersect: false },
+        plugins: {
+          legend: { display: many || !!c.band || kind === 'doughnut', labels: { filter: function (item) { return !/\(low\)$/.test(item.text); }, boxWidth: 12 } },
+          tooltip: { filter: function (item) { return item.raw != null && !/\(low\)$/.test(item.dataset.label); },
+            callbacks: { label: function (ctx) {
+              if (c.band && ctx.dataset.label === c.band.name) return c.band.name + ': ' + fmt(c.band.low[ctx.dataIndex], c.dp) + ' to ' + fmt(c.band.high[ctx.dataIndex], c.dp);
+              return ctx.dataset.label + ': ' + fmt(ctx.raw, c.dp);
+            } } }
+        },
+        scales: kind === 'doughnut' ? {} : (hbar ? { x: valueAxis, y: labelAxis } : { x: labelAxis, y: valueAxis })
+      }
+    };
+  }
+  function drawCharts(bubble, tools) {
+    var list = (tools || []).filter(function (t) { return t.chart; });
+    if (!list.length) return;
+    bubble.classList.add('has-chart');
+    list.forEach(function (t) {
+      var c = t.chart, fig = document.createElement('figure'); fig.className = 'chart';
+      var h = c.kind === 'hbar' ? Math.max(160, c.labels.length * 26 + 50) : c.kind === 'doughnut' ? 260 : 280;
+      fig.innerHTML = '<h3>' + esc(c.title) + '</h3><div class="csub">' + esc(c.subtitle || '') + '</div>' +
+        '<div class="cbox" style="height:' + h + 'px"><canvas role="img" aria-label="' + esc(c.title + '. ' + (c.subtitle || '')) + '"></canvas></div>' +
+        (c.notes && c.notes.length ? '<p class="cnote">' + c.notes.map(esc).join(' ') + '</p>' : '') + dataTable(c);
+      place(bubble, fig);
+      loadChartLib().then(function () { charts.push(new window.Chart(fig.querySelector('canvas'), chartConfig(c))); $('c2log').scrollTop = $('c2log').scrollHeight; },
+        function (e) { fig.querySelector('.cbox').outerHTML = '<p class="cerr">' + esc(e.message) + ' The figures are under "Show data".</p>'; });
+    });
+  }
+
+  /* ---------- files (specs come from the spreadsheet tool; the workbook is built here, nothing is stored in Drive) ---------- */
+  function loadXlsxLib() {
+    return new Promise(function (ok, fail) {
+      if (window.XLSX) return ok();
+      var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      s.onload = ok; s.onerror = function () { fail(new Error('Could not load the Excel library.')); }; document.head.appendChild(s);
+    });
+  }
+  function buildXlsx(f) {
+    var X = window.XLSX, wb = X.utils.book_new();
+    f.sheets.forEach(function (sh) {
+      var aoa = [sh.columns.map(function (c) { return c.label; })].concat(sh.rows);
+      var ws = X.utils.aoa_to_sheet(aoa.length > 1 ? aoa : aoa.concat([['No rows for these filters.']]));
+      ws['!cols'] = sh.columns.map(function (c, i) {
+        var w = c.label.length; for (var r = 0; r < Math.min(sh.rows.length, 300); r++) { var v = sh.rows[r][i]; if (v != null) w = Math.max(w, String(v).length); }
+        return { wch: Math.min(60, w + 2) };
+      });
+      sh.columns.forEach(function (c, ci) {
+        if (!c.num) return;
+        var z = c.dp ? '#,##0.' + new Array(c.dp + 1).join('0') : '#,##0';
+        for (var r = 1; r <= sh.rows.length; r++) { var cell = ws[X.utils.encode_cell({ r: r, c: ci })]; if (cell && cell.t === 'n') cell.z = z; }
+      });
+      if (sh.rows.length) ws['!autofilter'] = { ref: ws['!ref'] };
+      X.utils.book_append_sheet(wb, ws, sh.name);
+    });
+    var about = X.utils.aoa_to_sheet(f.about); about['!cols'] = [{ wch: 14 }, { wch: 100 }];
+    X.utils.book_append_sheet(wb, about, 'About');
+    return X.write(wb, { bookType: 'xlsx', type: 'array' });
+  }
+  function saveBlob(bytes, name) {
+    var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  /* ---------- documents: PDF (jsPDF) and Word (docx), built here from the document tool's spec ---------- */
+  function loadScript(url, test) {
+    return new Promise(function (ok, fail) {
+      if (test()) return ok();
+      var s = document.createElement('script'); s.src = url;
+      s.onload = function () { test() ? ok() : fail(new Error('Library loaded but not usable: ' + url)); };
+      s.onerror = function () { fail(new Error('Could not load ' + url.split('/').slice(-3).join('/'))); }; document.head.appendChild(s);
+    });
+  }
+  function loadPdfLib() {
+    return loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/3.0.1/jspdf.umd.min.js', function () { return window.jspdf && window.jspdf.jsPDF; })
+      .then(function () { return loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/5.0.2/jspdf.plugin.autotable.min.js', function () { return !!(window.jspdf_autotable || (window.jspdf.jsPDF.API && window.jspdf.jsPDF.API.autoTable)); }); });
+  }
+  function loadDocxLib() { return loadScript('https://cdn.jsdelivr.net/npm/docx@9.5.0/dist/index.iife.js', function () { return window.docx && window.docx.Packer; }); }
+  /** Chart spec -> PNG (data URL), drawn off-screen at a fixed size. */
+  function chartImage(c) {
+    var cv = document.createElement('canvas'); cv.width = 1000; cv.height = c.kind === 'hbar' ? Math.max(380, c.labels.length * 38 + 100) : 500;
+    var cfg = chartConfig(c);
+    cfg.options.responsive = false; cfg.options.devicePixelRatio = 2; cfg.options.animation = false;
+    cfg.plugins = [{ id: 'white', beforeDraw: function (ch) { var x = ch.ctx; x.save(); x.fillStyle = '#fff'; x.fillRect(0, 0, ch.width, ch.height); x.restore(); } }];
+    var def = window.Chart.defaults.font.size; window.Chart.defaults.font.size = 17;   // larger text for print
+    try { var ch = new window.Chart(cv, cfg), url = cv.toDataURL('image/png'), size = { w: cv.width, h: cv.height }; ch.destroy(); }
+    finally { window.Chart.defaults.font.size = def; }
+    return { url: url, w: size.w, h: size.h };
+  }
+  function cellText(v, col) { return v == null ? '' : (col.num ? fmt(v, col.dp) : String(v)); }
+  function buildPdf(f) {
+    var J = window.jspdf.jsPDF, doc = new J({ unit: 'mm', format: 'a4', compress: true });
+    var at = window.jspdf_autotable && (window.jspdf_autotable.autoTable || window.jspdf_autotable.default);
+    function table(o) { if (typeof doc.autoTable === 'function') doc.autoTable(o); else at(doc, o); return doc.lastAutoTable.finalY; }
+    var W = 210, M = 16, CW = W - 2 * M, y = M, PH = 297, BOTTOM = PH - 18;
+    function room(h) { if (y + h > BOTTOM) { doc.addPage(); y = M; } }
+    function text(str, size, style, color, gap) {
+      doc.setFont('helvetica', style || 'normal'); doc.setFontSize(size); doc.setTextColor(color || '#14302b');
+      var lines = doc.splitTextToSize(str, CW), lh = size * 0.42;
+      lines.forEach(function (ln) { room(lh); doc.text(ln, M, y + lh * 0.8); y += lh; });
+      y += gap == null ? 2 : gap;
+    }
+    text(f.title, 18, 'bold', '#0f766e', 1);
+    if (f.subtitle) text(f.subtitle, 11, 'normal', '#5b6f6a', 1);
+    text('Created ' + f.created + ' · data up to ' + f.data_up_to, 9, 'normal', '#5b6f6a', 5);
+    f.blocks.forEach(function (b) {
+      if (b.t === 'h') { room(12); y += 2; text(b.text, 13, 'bold', '#14302b', 1.5); }
+      else if (b.t === 'p') text(b.text, 10.5, 'normal', '#14302b', 2.5);
+      else if (b.t === 'ul') b.items.forEach(function (it, i) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor('#14302b');
+        var lines = doc.splitTextToSize(it, CW - 6), lh = 4.4;
+        lines.forEach(function (ln, j) { room(lh); if (!j) doc.text('•', M + 1, y + lh * 0.8); doc.text(ln, M + 6, y + lh * 0.8); y += lh; });
+        y += i === b.items.length - 1 ? 2.5 : 0.8;
+      });
+      else if (b.t === 'table') {
+        room(18); text(b.title, 11, 'bold', '#14302b', 0.5); if (b.subtitle) text(b.subtitle, 8.5, 'normal', '#5b6f6a', 1.5);
+        var wide = b.columns.length > 7;
+        y = table({ startY: y, margin: { left: M, right: M, bottom: 20 }, head: [b.columns.map(function (c) { return c.label; })],
+          body: b.rows.map(function (r) { return r.map(function (v, i) { return cellText(v, b.columns[i]); }); }),
+          styles: { font: 'helvetica', fontSize: wide ? 7 : 8.5, cellPadding: wide ? 1.2 : 1.8, textColor: '#14302b', lineColor: '#d8e2df', lineWidth: 0.1 },
+          headStyles: { fillColor: '#0f766e', textColor: '#ffffff', fontStyle: 'bold' }, alternateRowStyles: { fillColor: '#f6faf9' },
+          columnStyles: b.columns.reduce(function (o, c, i) { if (c.num) o[i] = { halign: 'right' }; return o; }, {}) }) + 3;
+        if (b.notes && b.notes.length) text(b.notes.join(' '), 8, 'italic', '#5b6f6a', 3);
+      } else if (b.t === 'chart') {
+        var img = chartImage(b.chart), h = CW * img.h / img.w;
+        room(h + 16); text(b.chart.title, 11, 'bold', '#14302b', 0.5); if (b.chart.subtitle) text(b.chart.subtitle, 8.5, 'normal', '#5b6f6a', 1.5);
+        doc.addImage(img.url, 'PNG', M, y, CW, h, undefined, 'FAST'); y += h + 2;
+        if (b.chart.notes && b.chart.notes.length) text(b.chart.notes.join(' '), 8, 'italic', '#5b6f6a', 3);
+      }
+    });
+    var n = doc.getNumberOfPages();
+    for (var i = 1; i <= n; i++) {
+      doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor('#5b6f6a');
+      doc.text(doc.splitTextToSize(f.footer, CW - 20), M, PH - 10); doc.text(i + ' / ' + n, W - M, PH - 10, { align: 'right' });
+    }
+    return doc.output('arraybuffer');
+  }
+  function buildDocx(f) {
+    var d = window.docx, kids = [];
+    var run = function (t, o) { return new d.TextRun(Object.assign({ text: t, font: 'Calibri' }, o || {})); };
+    var para = function (runs, o) { return new d.Paragraph(Object.assign({ children: runs }, o || {})); };
+    kids.push(para([run(f.title, { bold: true, size: 36, color: '0F766E' })], { spacing: { after: 80 } }));
+    if (f.subtitle) kids.push(para([run(f.subtitle, { size: 22, color: '5B6F6A' })], { spacing: { after: 60 } }));
+    kids.push(para([run('Created ' + f.created + ' · data up to ' + f.data_up_to, { size: 18, color: '5B6F6A' })], { spacing: { after: 240 } }));
+    var cellPara = function (t, o) { return para([run(t, Object.assign({ size: 17 }, o || {}))]); };
+    f.blocks.forEach(function (b) {
+      if (b.t === 'h') kids.push(para([run(b.text)], { heading: d.HeadingLevel.HEADING_1, spacing: { before: 240, after: 100 } }));
+      else if (b.t === 'p') kids.push(para([run(b.text, { size: 21 })], { spacing: { after: 140 } }));
+      else if (b.t === 'ul') b.items.forEach(function (it) { kids.push(para([run(it, { size: 21 })], { bullet: { level: 0 }, spacing: { after: 40 } })); });
+      else if (b.t === 'table') {
+        kids.push(para([run(b.title, { bold: true, size: 22 })], { spacing: { before: 160, after: 20 } }));
+        if (b.subtitle) kids.push(para([run(b.subtitle, { size: 17, color: '5B6F6A' })], { spacing: { after: 80 } }));
+        var head = new d.TableRow({ tableHeader: true, children: b.columns.map(function (c) {
+          return new d.TableCell({ shading: { fill: '0F766E', type: d.ShadingType.CLEAR, color: 'auto' }, children: [cellPara(c.label, { bold: true, color: 'FFFFFF' })] }); }) });
+        var rows = b.rows.map(function (r) { return new d.TableRow({ children: r.map(function (v, i) {
+          var c = b.columns[i]; return new d.TableCell({ children: [new d.Paragraph({ alignment: c.num ? d.AlignmentType.RIGHT : d.AlignmentType.LEFT, children: [run(cellText(v, c), { size: 17 })] })] }); }) }); });
+        kids.push(new d.Table({ width: { size: 100, type: d.WidthType.PERCENTAGE }, rows: [head].concat(rows) }));
+        if (b.notes && b.notes.length) kids.push(para([run(b.notes.join(' '), { italics: true, size: 16, color: '5B6F6A' })], { spacing: { before: 60, after: 160 } }));
+      } else if (b.t === 'chart') {
+        var img = chartImage(b.chart), bin = atob(img.url.split(',')[1]), bytes = new Uint8Array(bin.length);
+        for (var k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+        kids.push(para([run(b.chart.title, { bold: true, size: 22 })], { spacing: { before: 160, after: 20 } }));
+        if (b.chart.subtitle) kids.push(para([run(b.chart.subtitle, { size: 17, color: '5B6F6A' })], { spacing: { after: 60 } }));
+        kids.push(para([new d.ImageRun({ type: 'png', data: bytes, transformation: { width: 620, height: Math.round(620 * img.h / img.w) } })]));
+        if (b.chart.notes && b.chart.notes.length) kids.push(para([run(b.chart.notes.join(' '), { italics: true, size: 16, color: '5B6F6A' })], { spacing: { after: 160 } }));
+      }
+    });
+    var doc = new d.Document({ creator: 'Ask POIMS', title: f.title, styles: { default: { document: { run: { font: 'Calibri' } } } },
+      sections: [{ properties: { page: { margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 } } },
+        footers: { default: new d.Footer({ children: [para([run(f.footer, { size: 14, color: '5B6F6A' })])] }) }, children: kids }] });
+    return d.Packer.toBlob(doc);
+  }
+  function saveFile(data, name, type) {
+    var blob = data instanceof Blob ? data : new Blob([data], { type: type });
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  function drawDocs(bubble, tools) {
+    var list = (tools || []).filter(function (t) { return t.file && t.file.kind === 'doc'; });
+    if (!list.length) return;
+    list.forEach(function (t) {
+      var f = t.file, box = document.createElement('div'); box.className = 'file';
+      var nT = f.blocks.filter(function (b) { return b.t === 'table'; }).length, nC = f.blocks.filter(function (b) { return b.t === 'chart'; }).length, nH = f.blocks.filter(function (b) { return b.t === 'h'; }).length;
+      box.innerHTML = '<div class="fhead"><span class="ficon doc" aria-hidden="true">DOC</span><span class="fname">' + esc(f.title) + '</span>' +
+        '<span class="fbtns"><button type="button" class="primary" data-k="pdf">Download PDF</button><button type="button" data-k="docx">Download Word</button></span></div>' +
+        '<div class="fmeta">' + nH + ' section' + (nH === 1 ? '' : 's') + ', ' + nT + ' table' + (nT === 1 ? '' : 's') + ', ' + nC + ' chart' + (nC === 1 ? '' : 's') + '. Text drafted by AI; tables and charts from the database.</div>';
+      place(bubble, box);
+      [].forEach.call(box.querySelectorAll('button'), function (btn) {
+        var label = btn.textContent;
+        btn.onclick = function () {
+          btn.disabled = true; btn.textContent = 'Preparing…';
+          var pdf = btn.getAttribute('data-k') === 'pdf';
+          var libs = loadChartLib().then(pdf ? loadPdfLib : loadDocxLib);
+          libs.then(function () { return pdf ? buildPdf(f) : buildDocx(f); })
+            .then(function (data) { saveFile(data, f.filename + (pdf ? '.pdf' : '.docx'), pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); btn.textContent = label; btn.disabled = false; })
+            .catch(function (e) { btn.textContent = label; btn.disabled = false; var p = box.querySelector('.ferr') || box.appendChild(document.createElement('p')); p.className = 'ferr'; p.textContent = e && e.message ? e.message : String(e); });
+        };
+      });
+    });
+  }
+  function drawFiles(bubble, tools) {
+    var list = (tools || []).filter(function (t) { return t.file && t.file.kind === 'xlsx'; });
+    if (!list.length) return;
+    list.forEach(function (t) {
+      var f = t.file, box = document.createElement('div'); box.className = 'file';
+      var rows = f.sheets.reduce(function (n, sh) { return n + sh.rows.length; }, 0);
+      box.innerHTML = '<div class="fhead"><span class="ficon" aria-hidden="true">XLSX</span><span class="fname">' + esc(f.filename) + '</span>' +
+        '<button type="button" class="primary">Download Excel</button></div>' +
+        '<div class="fmeta">' + f.sheets.length + ' sheet' + (f.sheets.length > 1 ? 's' : '') + ' + About, ' + rows.toLocaleString() + ' rows</div>' +
+        '<ul>' + f.sheets.map(function (sh) { return '<li>' + esc(sh.name) + ': ' + sh.rows.length.toLocaleString() + ' rows' + (sh.notes.length ? ' <span class="fmeta">(' + esc(sh.notes.join(' ')) + ')</span>' : '') + '</li>'; }).join('') + '</ul>';
+      place(bubble, box);
+      var btn = box.querySelector('button');
+      btn.onclick = function () {
+        btn.disabled = true; btn.textContent = 'Preparing…';
+        loadXlsxLib().then(function () { saveBlob(buildXlsx(f), f.filename); btn.textContent = 'Download again'; btn.disabled = false; },
+          function (e) { btn.textContent = 'Download Excel'; btn.disabled = false; var p = box.querySelector('.ferr') || box.appendChild(document.createElement('p')); p.className = 'ferr'; p.textContent = e.message; });
+      };
+    });
+  }
+
+  function checkBuild(b) {
+    if (!b || /^<\?/.test(PAGE_BUILD) || b === PAGE_BUILD) return;
+    var n = $('c2notice');
+    n.innerHTML = 'Ask POIMS has been updated since this page was opened. <b>Reload the page</b> (Cmd+Shift+R, or Ctrl+Shift+R on Windows) and open Ask POIMS again to see charts and downloads.';
+    n.hidden = false;
+  }
+  function safely(fn, bubble, what) {
+    try { fn(); } catch (e) { var p = document.createElement('p'); p.className = 'ferr'; p.textContent = 'Could not show the ' + what + ': ' + (e && e.message ? e.message : e); place(bubble, p); }
+  }
+
+  function send(text) {
+    text = String(text || '').trim(); if (!text || busy) return;
+    busy = true; $('c2send').disabled = true; $('c2input').value = '';
+    // The division picker adds a short line to the question that Claude sees; the bubble shows the division as a label.
+    var div = $('c2div').value;
+    history.push({ role: 'user', text: div ? text + '\n\n[Only for division: ' + div + ']' : text });
+    add('user', esc(text) + (div ? '<span class="stag">' + esc(div) + '</span>' : '')); grow();   // after the switch to the compact chat layout
+    var wait = add('bot typing', '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> Looking at the data…');
+    gs('chat_send', sid(), history.slice()).then(function (r) {
+      var reply = r.reply || 'I could not produce an answer. Please rephrase the question.';
+      // Keep which tools produced this answer (name, period, automatic), so the next question tells Claude where its figures came from.
+      wait.remove(); history.push({ role: 'assistant', text: reply, tools: (r.tools || []).filter(function (t) { return !t.error; }).map(function (t) { return { name: t.name, period: t.period || null, auto: !!(t.args && t.args.automatic) }; }) });
+      var bubble = add('bot', md(reply) + sources(r.tools) + (r.note ? '<div class="src">' + esc(r.note) + '</div>' : '')); safely(function () { drawCharts(bubble, r.tools); }, bubble, 'chart'); safely(function () { drawFiles(bubble, r.tools); }, bubble, 'download'); safely(function () { drawDocs(bubble, r.tools); }, bubble, 'document'); checkBuild(r.build); done();
+    }, function (e) {
+      wait.remove(); history.pop();
+      var m = add('err', esc(e && e.message ? e.message : e) + ' <button type="button">Try again</button>');
+      m.querySelector('button').onclick = function () { m.remove(); send(text); }; done();
+    });
+  }
+  function done() { busy = false; $('c2send').disabled = !$('c2input').value.trim(); $('c2input').focus(); }
+  /* The text box grows with its content, up to the CSS max-height. */
+  function grow() { var t = $('c2input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 200) + 'px'; }
+  /* A select is as wide as its longest option; size it to the chosen one so the arrow sits next to the text. */
+  function fitSelect() {
+    var sel = $('c2div'), m = document.createElement('span');
+    m.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:' + getComputedStyle(sel).font;
+    m.textContent = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
+    document.body.appendChild(m); sel.style.width = (m.offsetWidth + 20) + 'px'; m.remove();
+  }
+
+  window.init_chatV2 = function () {
+    $('c2form').onsubmit = function (e) { e.preventDefault(); send($('c2input').value); };
+    $('c2input').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(this.value); } };
+    $('c2div').onchange = fitSelect; fitSelect();
+    $('c2input').oninput = function () { grow(); $('c2send').disabled = busy || !this.value.trim(); };
+    [].forEach.call(document.querySelectorAll('#c2chips [data-q], #c2more [data-q]'), function (b) { b.onclick = function () { send(b.getAttribute('data-q')); }; });
+    $('c2clear').onclick = function () {
+      if (busy) return;
+      history = []; charts.forEach(function (ch) { ch.destroy(); }); charts = [];
+      $('c2log').innerHTML = ''; $('c2root').setAttribute('data-state', 'home'); grow(); $('c2input').focus();
+    };
+    google.script.run.withSuccessHandler(function (i) {
+      checkBuild(i.build);
+      var b = $('c2badge'); b.textContent = i.model + (i.configured ? '' : ' · no API key');
+      b.className = 'model' + (i.configured ? '' : ' off'); b.title = 'Answered by ' + i.provider + ' (' + i.model + ')';
+      var sel = $('c2div'), keep = sel.value;
+      sel.innerHTML = '<option value="">All divisions</option>' + (i.divisions || []).map(function (d) { return '<option>' + esc(d) + '</option>'; }).join('');
+      sel.value = keep; fitSelect();
+    }).withFailureHandler(function (e) { var b = $('c2badge'); b.textContent = 'Not connected'; b.className = 'model off'; b.title = e && e.message; }).chat_info(sid());
+  };
+})();
+</script>

@@ -1,0 +1,417 @@
+<style>
+.d2{--ink:#14302b;--muted:#5b6f6a;--line:#d8e2df;--bg:#f2f6f5;--card:#fff;--teal:#0f766e;--teal-soft:#dff1ee;--red:#b42318;--amber:#b45309;--blue:#1d4ed8;--violet:#6d28d9;--grey:#8a9894;
+  font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);
+  /* Fill index.html's #content box: pull out by its 18px padding and take its min-height (one screen below the top bar). */
+  margin:-18px;padding:18px;min-height:inherit}
+.d2 *{box-sizing:border-box}
+.d2 h2{font-size:15px;margin:0 0 2px;font-weight:650}
+.d2 .sub{color:var(--muted);font-size:12.5px;margin:0 0 10px}
+.d2 .bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-bottom:14px}
+.d2 .bar h1{font-size:20px;margin:0;flex:1 1 220px;font-weight:700}
+.d2 .bar label{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);gap:3px}
+.d2 select,.d2 button{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+.d2 button{cursor:pointer}.d2 button:hover{border-color:var(--teal)}
+.d2 .chk{flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--ink);padding-bottom:6px}
+.d2 .asof{font-size:12px;color:var(--muted);width:100%}
+.d2 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.d2 .kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.d2 .kpi .l{font-size:11.5px;color:var(--muted)}
+.d2 .kpi .v{font-size:23px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.d2 .kpi .d{font-size:11.5px;color:var(--muted)}
+.d2 .up{color:var(--red)}.d2 .down{color:var(--teal)}
+.d2 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin-bottom:12px}
+.d2 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.d2 .card.wide{grid-column:1/-1}
+.d2 .cv{position:relative;height:280px}.d2 .cv.tall{height:470px}
+.d2 table{border-collapse:collapse;width:100%;font-size:13px}
+.d2 th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.d2 td{padding:5px 8px;border-bottom:1px solid #eef3f1;vertical-align:top}
+.d2 td.n,.d2 th.n{text-align:right;font-variant-numeric:tabular-nums}
+.d2 .tw{overflow-x:auto}
+.d2 .tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11.5px;font-weight:600}
+.d2 .t-red{background:#fde8e6;color:var(--red)}.d2 .t-amb{background:#fdf0dc;color:var(--amber)}.d2 .t-ok{background:var(--teal-soft);color:var(--teal)}
+.d2 .cell{position:relative}.d2 .cell i{position:absolute;left:0;top:2px;bottom:2px;background:var(--teal-soft);z-index:0;border-radius:3px}
+.d2 .cell span{position:relative;z-index:1}
+.d2 .dq{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.d2 .dq div{border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.d2 .dq b{font-size:18px;display:block}
+.d2 .msg{padding:30px;text-align:center;color:var(--muted)}
+.d2 .err{color:var(--red)}
+.d2 .foot{font-size:11.5px;color:var(--muted);margin-top:6px}
+.d2 details summary{cursor:pointer;color:var(--teal);font-size:12.5px;margin-top:6px}
+</style>
+
+<div class="d2" id="d2root">
+  <div class="msg" id="d2msg">Loading dashboard…</div>
+  <div id="d2main" hidden>
+    <div class="bar">
+      <h1>Outage dashboard</h1>
+      <label>Period
+        <select id="d2period">
+          <option value="30">Last 30 days</option>
+          <option value="90" selected>Last 90 days</option>
+          <option value="365">Last 12 months</option>
+          <option value="thism">This month</option>
+          <option value="lastm">Last month</option>
+          <option value="all">All data</option>
+        </select></label>
+      <label>Division <select id="d2div"><option value="ALL">All divisions</option></select></label>
+      <label class="chk"><input type="checkbox" id="d2planned" checked> Count planned shutdowns in SAIFI and SAIDI</label>
+      <button id="d2refresh" type="button">Reload data</button>
+      <div class="asof"><span id="d2asof"></span><br><span id="d2sync"></span></div>
+    </div>
+
+    <div class="kpis" id="d2kpis"></div>
+
+    <div class="grid">
+      <div class="card wide"><h2>Trips by month</h2><p class="sub" id="d2trendSub">Last 24 months, by outage type</p><div class="cv"><canvas id="d2trend"></canvas></div></div>
+      <div class="card"><h2>Trips by division</h2><p class="sub">Selected period. Click a bar to filter by that division.</p><div class="cv tall"><canvas id="d2divc"></canvas></div></div>
+      <div class="card">
+        <h2>Main causes of fault trips</h2><p class="sub">Sustained fault and momentary trips</p><div class="cv" style="height:220px"><canvas id="d2cause"></canvas></div>
+        <h2 style="margin-top:12px">Fault trips by hour of day</h2><div class="cv" style="height:200px"><canvas id="d2hour"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card"><h2>Worst feeders by fault trips</h2><p class="sub">Top 10 in the period. Fault trips are sustained plus momentary.</p><div class="tw" id="d2feeders"></div></div>
+      <div class="card"><h2>Repeat-fault watchlist</h2><p class="sub">Feeders with 3 or more fault trips within any 30 days</p><div class="tw" id="d2repeat"></div></div>
+      <div class="card wide"><h2>Reliability by division</h2><p class="sub">SAIFI is interruptions per customer, SAIDI is hours per customer, MAIFI is momentary interruptions per customer.</p><div class="tw" id="d2rel"></div></div>
+      <div class="card"><h2>Longest outages</h2><p class="sub">Excludes planned shutdowns</p><div class="tw" id="d2long"></div></div>
+      <div class="card"><h2>Data quality</h2><p class="sub">Records in this selection that may distort the figures</p><div class="dq" id="d2dq"></div><div id="d2dqmore"></div></div>
+    </div>
+    <p class="foot">Definitions: sustained means any outage that is not momentary. Duration is restore time minus trip time. Customer counts come from the monthly customer table for the month of the period end. All figures are read from the Overall tripping database and are read-only. The data is kept in this browser for 10 minutes and then refreshed in the background; "Reload data" fetches it now.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var TYPE = { FAULT: 'Sustained fault trip', MOM: 'Momentary outage', EMG: 'Emergency shutdown outage', PLN: 'Planned shutdown outage', GRID: 'Grid failure outage' };
+  var TYPE_ORDER = [TYPE.FAULT, TYPE.GRID, TYPE.EMG, TYPE.PLN, TYPE.MOM, 'Unclassified'];
+  var TYPE_COLOR = {}; TYPE_COLOR[TYPE.FAULT] = '#b42318'; TYPE_COLOR[TYPE.GRID] = '#6d28d9'; TYPE_COLOR[TYPE.EMG] = '#1d4ed8';
+  TYPE_COLOR[TYPE.PLN] = '#0f766e'; TYPE_COLOR[TYPE.MOM] = '#d97706'; TYPE_COLOR['Unclassified'] = '#8a9894';
+
+  var DATA = null, T = [], CUST = {}, charts = {}, F = { period: '90', div: 'ALL', planned: true }, TZ = 'Asia/Thimphu', FMT = null;
+
+  /* ---------- pure helpers (also exercised by an offline test) ---------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function typeOf(x) { return TYPE_ORDER.indexOf(x.type) >= 0 ? x.type : 'Unclassified'; }
+  function isMom(x) { return x.type === TYPE.MOM || (x.type === '' && x.dur !== null && x.dur <= 5 / 60); }
+  function isPlanned(x) { return x.type === TYPE.PLN; }
+  function isFaultTrip(x) { return x.type === TYPE.FAULT || x.type === TYPE.MOM; }
+
+  function parts(ms) {
+    var p = FMT.formatToParts(new Date(ms)), o = {};
+    for (var i = 0; i < p.length; i++) o[p[i].type] = p[i].value;
+    return { y: o.year, m: o.month, d: o.day, h: (+o.hour) % 24 };
+  }
+  function parseTrips(raw) {
+    return raw.map(function (r) {
+      var dur = r[2] ? (r[2] - r[1]) / 36e5 : null, p = parts(r[1]);
+      return { id: r[0], t: r[1], r: r[2], div: r[3], fdr: r[4], sub: r[5], c: r[6], type: r[7], cause: r[8], wx: r[9],
+        dur: dur, bad: dur !== null && (dur < 0 || dur > 720), ym: p.y + '-' + p.m, hour: p.h };
+    });
+  }
+  function calc(list, totalCust, includePlanned) {
+    var o = { trips: list.length, sus: 0, mom: 0, planned: 0, ci: 0, mi: 0, cmi: 0, hrs: 0 }, rs = 0, rn = 0;
+    list.forEach(function (x) {
+      var ok = x.dur !== null && !x.bad;
+      if (isMom(x)) { o.mom++; o.mi += x.c; return; }
+      o.sus++;
+      var pl = isPlanned(x); if (pl) o.planned++;
+      if (!pl || includePlanned) { o.ci += x.c; if (ok) o.cmi += x.c * x.dur; }
+      if (ok) { o.hrs += x.dur; if (!pl) { rs += x.dur; rn++; } }
+    });
+    o.saifi = totalCust ? o.ci / totalCust : null;
+    o.saidi = totalCust ? o.cmi / totalCust : null;
+    o.maifi = totalCust ? o.mi / totalCust : null;
+    o.avgRest = rn ? rs / rn * 60 : null;
+    return o;
+  }
+  function custTotal(div, atMs) {
+    var names = div === 'ALL' ? Object.keys(CUST) : [div], sum = 0;
+    names.forEach(function (n) {
+      var a = CUST[n]; if (!a) return;
+      var pick = a[0];
+      for (var i = 0; i < a.length; i++) { if (a[i][0] <= atMs) pick = a[i]; else break; }
+      sum += pick[1];
+    });
+    return sum;
+  }
+  function repeatWatch(list, days, threshold) {
+    var g = {}, span = days * 864e5, out = [];
+    list.filter(isFaultTrip).forEach(function (x) {
+      var k = x.div + '|' + norm(x.fdr);
+      var e = g[k] || (g[k] = { div: x.div, fdr: x.fdr, t: [], causes: {} });
+      e.t.push(x.t); var c = x.cause || 'Unknown'; e.causes[c] = (e.causes[c] || 0) + 1;
+    });
+    Object.keys(g).forEach(function (k) {
+      var e = g[k]; e.t.sort(function (a, b) { return a - b; });
+      var best = 0, j = 0;
+      for (var i = 0; i < e.t.length; i++) { while (e.t[i] - e.t[j] > span) j++; best = Math.max(best, i - j + 1); }
+      if (best >= threshold) {
+        var top = Object.keys(e.causes).sort(function (a, b) { return e.causes[b] - e.causes[a]; })[0];
+        out.push({ div: e.div, fdr: e.fdr, window: best, total: e.t.length, last: e.t[e.t.length - 1], cause: top });
+      }
+    });
+    return out.sort(function (a, b) { return b.window - a.window || b.total - a.total; });
+  }
+  window.__d2 = { calc: calc, repeatWatch: repeatWatch, parseTripsWith: function (raw, tz) { TZ = tz; FMT = mkFmt(); return parseTrips(raw); }, setCust: function (c) { CUST = c; }, custTotal: custTotal };
+
+  /* ---------- formatting ---------- */
+  function mkFmt() { return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }); }
+  function n0(v) { return v == null ? '–' : Math.round(v).toLocaleString('en-US'); }
+  function n2(v) { return v == null ? '–' : v.toFixed(2); }
+  function fdate(ms) { var p = parts(ms); return p.d + '/' + p.m + '/' + p.y; }
+  function fdur(h) { if (h == null) return '–'; if (h < 1) return Math.round(h * 60) + ' min'; return h.toFixed(1) + ' h'; }
+  function $(id) { return document.getElementById(id); }
+
+  /* ---------- windows ---------- */
+  function monthStart(ym) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7), ref = Date.UTC(y, m - 1, 15), a = parts(ref); return Date.UTC(y, m - 1, 1) - (Date.UTC(+a.y, +a.m - 1, +a.d, a.h) - ref); }
+  function windowFor(period) {
+    var anchor = DATA.anchor, from, to = anchor + 1;
+    if (period === 'all') from = 0;
+    else if (period === 'thism') { from = monthStart(parts(anchor).y + '-' + parts(anchor).m); }
+    else if (period === 'lastm') { var ym = parts(anchor).y + '-' + parts(anchor).m, y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } to = monthStart(parts(anchor).y + '-' + parts(anchor).m); from = monthStart(y + '-' + ('0' + m).slice(-2)); }
+    else from = anchor - (+period) * 864e5;
+    return { from: from, to: to };
+  }
+  function selection() {
+    var w = windowFor(F.period), len = w.to - w.from;
+    function pick(a, b) { return T.filter(function (x) { return x.t >= a && x.t < b && (F.div === 'ALL' || x.div === F.div); }); }
+    return { w: w, cur: pick(w.from, w.to), prev: F.period === 'all' ? [] : pick(w.from - len, w.from) };
+  }
+
+  /* ---------- rendering ---------- */
+  function chart(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart($(id), cfg); }
+  function render() {
+    var s = selection(), cur = s.cur, endAt = s.w.to - 1;
+    var tc = custTotal(F.div, endAt), a = calc(cur, tc, F.planned), b = calc(s.prev, custTotal(F.div, s.w.from - 1), F.planned);
+    function delta(x, y, lowerBetter, f) {
+      if (y == null || x == null || !s.prev.length) return '<span class="d">no earlier period</span>';
+      var d = x - y, cls = d === 0 ? '' : (d > 0) === lowerBetter ? 'up' : 'down';
+      return '<span class="d ' + cls + '">' + (d > 0 ? '+' : '') + (f || n0)(d) + ' vs earlier period</span>';
+    }
+    var k = [
+      ['Trips', n0(a.trips), delta(a.trips, b.trips, true)],
+      ['Sustained', n0(a.sus), delta(a.sus, b.sus, true)],
+      ['Momentary', n0(a.mom), delta(a.mom, b.mom, true)],
+      ['Customer interruptions', n0(a.ci), delta(a.ci, b.ci, true)],
+      ['Outage hours', n0(a.hrs), delta(a.hrs, b.hrs, true)],
+      ['SAIFI', n2(a.saifi), delta(a.saifi, b.saifi, true, n2)],
+      ['SAIDI (hours)', n2(a.saidi), delta(a.saidi, b.saidi, true, n2)],
+      ['MAIFI', n2(a.maifi), delta(a.maifi, b.maifi, true, n2)],
+      ['Avg restoration', a.avgRest == null ? '–' : Math.round(a.avgRest) + ' min', '<span class="d">unplanned outages</span>']
+    ];
+    $('d2kpis').innerHTML = k.map(function (r) { return '<div class="kpi"><div class="l">' + r[0] + '</div><div class="v">' + r[1] + '</div>' + r[2] + '</div>'; }).join('');
+    $('d2asof').textContent = 'Data up to ' + fdate(DATA.anchor) + ' · ' + n0(T.length) + ' records · customers used: ' + n0(tc) + ' · source: ' + DATA.env;
+
+    Chart.defaults.color = '#5b6f6a'; Chart.defaults.font.size = 12;
+    var common = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } } } };
+
+    // 1 monthly trend (division filter applies, period does not)
+    var months = {}, all = T.filter(function (x) { return F.div === 'ALL' || x.div === F.div; });
+    all.forEach(function (x) { var m = months[x.ym] || (months[x.ym] = {}); var ty = typeOf(x); m[ty] = (m[ty] || 0) + 1; });
+    var keys = Object.keys(months).sort().slice(-24);
+    chart('d2trend', { type: 'bar', data: { labels: keys, datasets: TYPE_ORDER.map(function (ty) { return { label: ty, backgroundColor: TYPE_COLOR[ty], data: keys.map(function (m) { return months[m][ty] || 0; }) }; }) },
+      options: Object.assign({}, common, { scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true } } }) });
+
+    // 2 by division
+    var byDiv = {};
+    T.filter(function (x) { return x.t >= s.w.from && x.t < s.w.to; }).forEach(function (x) { var d = byDiv[x.div] || (byDiv[x.div] = {}); var ty = typeOf(x); d[ty] = (d[ty] || 0) + 1; });
+    var dn = Object.keys(byDiv).sort(function (p, q) { return sum(byDiv[q]) - sum(byDiv[p]); });
+    chart('d2divc', { type: 'bar', data: { labels: dn, datasets: TYPE_ORDER.map(function (ty) { return { label: ty, backgroundColor: TYPE_COLOR[ty], data: dn.map(function (d) { return byDiv[d][ty] || 0; }) }; }) },
+      options: Object.assign({}, common, { indexAxis: 'y', scales: { x: { stacked: true, beginAtZero: true }, y: { stacked: true, grid: { display: false } } },
+        onClick: function (e, el) { if (el.length) { F.div = dn[el[0].index]; $('d2div').value = F.div; render(); } } }) });
+
+    // 3 causes
+    var causes = {};
+    cur.filter(isFaultTrip).forEach(function (x) { var c = x.cause || 'Not recorded'; causes[c] = (causes[c] || 0) + 1; });
+    var cn = Object.keys(causes).sort(function (p, q) { return causes[q] - causes[p]; }), top = cn.slice(0, 7), rest = cn.slice(7).reduce(function (t, c) { return t + causes[c]; }, 0);
+    var cl = top.map(function (c) { return c.length > 38 ? c.slice(0, 36) + '…' : c; }), cd = top.map(function (c) { return causes[c]; });
+    if (rest) { cl.push('Other causes'); cd.push(rest); }
+    chart('d2cause', { type: 'doughnut', data: { labels: cl, datasets: [{ data: cd, backgroundColor: ['#b42318', '#d97706', '#1d4ed8', '#0f766e', '#6d28d9', '#be185d', '#4d7c0f', '#8a9894'] }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 10, font: { size: 11 } } } } } });
+
+    // 4 hour of day
+    var hrs = []; for (var h = 0; h < 24; h++) hrs.push(0);
+    cur.filter(isFaultTrip).forEach(function (x) { hrs[x.hour]++; });
+    chart('d2hour', { type: 'bar', data: { labels: hrs.map(function (_, i) { return ('0' + i).slice(-2); }), datasets: [{ label: 'Fault trips', backgroundColor: '#0f766e', data: hrs }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } } });
+
+    // 5 worst feeders
+    var fd = {};
+    cur.filter(isFaultTrip).forEach(function (x) {
+      var kk = x.div + '|' + norm(x.fdr), e = fd[kk] || (fd[kk] = { div: x.div, fdr: x.fdr, n: 0, sus: 0, mom: 0, hrs: 0 });
+      e.n++; if (isMom(x)) e.mom++; else e.sus++; if (x.dur !== null && !x.bad) e.hrs += x.dur;
+    });
+    var fl = Object.keys(fd).map(function (kk) { return fd[kk]; }).sort(function (p, q) { return q.n - p.n || q.hrs - p.hrs; }).slice(0, 10), fmax = fl.length ? fl[0].n : 1;
+    $('d2feeders').innerHTML = table(['#', 'Feeder', 'Division', 'Trips', 'Sustained', 'Momentary', 'Hours'], fl.map(function (e, i) {
+      return [i + 1, esc(e.fdr), esc(e.div), '<div class="cell"><i style="width:' + Math.round(e.n / fmax * 100) + '%"></i><span>' + e.n + '</span></div>', e.sus, e.mom, e.hrs.toFixed(1)];
+    }), [3, 4, 5, 6], 'No fault trips in this selection.');
+
+    // 6 repeat faults
+    var rp = repeatWatch(cur, 30, 3).slice(0, 12);
+    $('d2repeat').innerHTML = table(['Feeder', 'Division', 'In 30 days', 'Total', 'Last trip', 'Most common cause'], rp.map(function (e) {
+      return [esc(e.fdr), esc(e.div), '<span class="tag ' + (e.window >= 5 ? 't-red' : 't-amb') + '">' + e.window + '</span>', e.total, fdate(e.last), esc(String(e.cause).slice(0, 40))];
+    }), [3, 4], 'No repeat-fault feeders in this selection.');
+
+    // 7 reliability by division
+    var divs = Object.keys(CUST).concat(Object.keys(byDiv).filter(function (d) { return !CUST[d]; })).filter(function (d, i, a) { return a.indexOf(d) === i; });
+    var rows = divs.map(function (d) { var l = T.filter(function (x) { return x.div === d && x.t >= s.w.from && x.t < s.w.to; }); return { d: d, c: calc(l, custTotal(d, endAt), F.planned), cust: custTotal(d, endAt) }; })
+      .sort(function (p, q) { return (q.c.saidi || 0) - (p.c.saidi || 0); });
+    var mx = Math.max.apply(null, rows.map(function (r) { return r.c.saidi || 0; }).concat([0.0001]));
+    $('d2rel').innerHTML = table(['Division', 'Customers', 'Trips', 'Sustained', 'Momentary', 'SAIFI', 'SAIDI (h)', 'MAIFI'], rows.map(function (r) {
+      return [esc(r.d), r.cust ? n0(r.cust) : '<span class="tag t-amb">no count</span>', r.c.trips, r.c.sus, r.c.mom, n2(r.c.saifi),
+        '<div class="cell"><i style="width:' + Math.round((r.c.saidi || 0) / mx * 100) + '%"></i><span>' + n2(r.c.saidi) + '</span></div>', n2(r.c.maifi)];
+    }), [1, 2, 3, 4, 5, 6, 7], 'No data.');
+
+    // 8 longest outages
+    var lg = cur.filter(function (x) { return !isPlanned(x) && x.dur !== null && !x.bad; }).sort(function (p, q) { return q.dur - p.dur; }).slice(0, 8);
+    $('d2long').innerHTML = table(['Date', 'Division', 'Feeder', 'Type', 'Duration', 'Customers'], lg.map(function (x) {
+      return [fdate(x.t), esc(x.div), esc(x.fdr), esc(x.type || '–'), fdur(x.dur), n0(x.c)];
+    }), [4, 5], 'No outages in this selection.');
+
+    // 9 data quality
+    var dq = [
+      ['Trips with no restore time', cur.filter(function (x) { return x.r == null && !isMom(x); })],
+      ['Restore before trip, or over 30 days', cur.filter(function (x) { return x.bad; })],
+      ['Fault trips with 0 customers', cur.filter(function (x) { return x.type === TYPE.FAULT && x.c === 0; })],
+      ['Fault trips with unknown or blank cause', cur.filter(function (x) { return isFaultTrip(x) && (x.cause === '' || /unknown/i.test(x.cause)); })],
+      ['Trips with no outage type', cur.filter(function (x) { return x.type === ''; })],
+      ['Divisions with no customer count', Object.keys(byDiv).filter(function (d) { return !CUST[d]; }).map(function (d) { return { id: d }; })]
+    ];
+    $('d2dq').innerHTML = dq.map(function (r) { return '<div><b class="' + (r[1].length ? 'err' : '') + '">' + r[1].length + '</b>' + r[0] + '</div>'; }).join('');
+    $('d2dqmore').innerHTML = dq.filter(function (r) { return r[1].length; }).map(function (r) {
+      return '<details><summary>' + esc(r[0]) + ': first ' + Math.min(10, r[1].length) + ' IDs</summary><div class="foot">' + r[1].slice(0, 10).map(function (x) { return esc(x.id); }).join(', ') + '</div></details>';
+    }).join('');
+  }
+  function sum(o) { var t = 0; for (var k in o) t += o[k]; return t; }
+  function table(head, rows, numCols, empty) {
+    if (!rows.length) return '<div class="msg">' + esc(empty) + '</div>';
+    return '<table><thead><tr>' + head.map(function (h, i) { return '<th class="' + (numCols.indexOf(i) >= 0 ? 'n' : '') + '">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td class="' + (numCols.indexOf(i) >= 0 ? 'n' : '') + '">' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+  }
+
+  /* ---------- loading ---------- */
+  function loadChartLib() {
+    return new Promise(function (res, rej) {
+      if (window.Chart) return res();
+      var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
+      s.onload = res; s.onerror = function () { rej(new Error('Could not load the chart library.')); }; document.head.appendChild(s);
+    });
+  }
+  // index.html keeps its App object private, so read the session from the places it exposes.
+  function currentSessionId() {
+    try { var ns = window.__POIMS_NS__; if (ns && ns.App && ns.App.sessionId) return ns.App.sessionId; } catch (e) {}
+    if (window.SESSION_ID_INJECT) return String(window.SESSION_ID_INJECT).trim();
+    try { var s = JSON.parse(localStorage.getItem('poimsSession') || 'null'); if (s && s.sessionId) return s.sessionId; } catch (e) {}
+    return '';
+  }
+  function errText(e) { return e && e.message ? e.message : String(e); }
+  function fail(e) { $('d2msg').hidden = false; $('d2main').hidden = true; $('d2msg').innerHTML = '<span class="err">' + esc(errText(e)) + '</span><br><br><button type="button" id="d2retry">Try again</button>'; $('d2retry').onclick = function () { load(false); }; }
+
+  /* ---------- browser cache ----------
+   * The data is saved in this browser (IndexedDB) for CACHE_MIN minutes. Opening the dashboard shows the saved copy at once;
+   * if it is older than CACHE_MIN, newer data is fetched in the background and the page updates when it arrives.
+   * The saved copy belongs to the session that fetched it: after logging in again it is not used, and is replaced. */
+  var CACHE_MIN = 10, IDB_NAME = 'poims-dash2', IDB_STORE = 'kv', IDB_KEY = 'data';
+  var ROOT = null, BUSY = false, SAVED_AT = 0, SIG = '';
+  function idb() {
+    return new Promise(function (res, rej) {
+      try {
+        var rq = indexedDB.open(IDB_NAME, 1);
+        rq.onupgradeneeded = function () { rq.result.createObjectStore(IDB_STORE); };
+        rq.onsuccess = function () { res(rq.result); }; rq.onerror = function () { rej(rq.error); };
+      } catch (e) { rej(e); }
+    });
+  }
+  // Both fail quietly: without browser storage (private window, blocked site data) the page just fetches every time.
+  function cacheGet() {
+    return idb().then(function (db) {
+      return new Promise(function (res) {
+        var g = db.transaction(IDB_STORE).objectStore(IDB_STORE).get(IDB_KEY);
+        g.onsuccess = function () { res(g.result || null); }; g.onerror = function () { res(null); };
+      });
+    }).catch(function () { return null; });
+  }
+  function cachePut(v) { return idb().then(function (db) { db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).put(v, IDB_KEY); }).catch(function () {}); }
+  function sigOf(json) { return json.replace(/"generatedAt":\d+,?/, ''); }   // same data apart from the fetch time -> no redraw
+  function alive() { return !!ROOT && document.getElementById('d2root') === ROOT; } // false once the user has moved to another page
+  function stale() { return Date.now() - SAVED_AT >= CACHE_MIN * 60000; }
+  function hhmm(ms) { try { return new Date(ms).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }); } catch (e) { return new Date(ms).toTimeString().slice(0, 5); } }
+  function setSync(text, isErr) {
+    var el = $('d2sync'); if (!el) return;
+    el.className = isErr ? 'err' : '';
+    el.textContent = text || ('Fetched at ' + hhmm(SAVED_AT) + '. Kept in this browser for ' + CACHE_MIN + ' minutes, then refreshed in the background.');
+  }
+  function fetchData(sid) { return new Promise(function (res, rej) { google.script.run.withSuccessHandler(res).withFailureHandler(rej).dash2_getData(sid); }); }
+
+  function apply(json, savedAt) {
+    var d = JSON.parse(json);
+    TZ = d.tz || TZ; FMT = mkFmt(); DATA = d; T = parseTrips(d.trips);
+    DATA.anchor = Math.min(Date.now(), T.reduce(function (m, x) { return Math.max(m, x.t); }, 0));
+    CUST = {}; d.cust.forEach(function (r) { (CUST[r[0]] = CUST[r[0]] || []).push([r[1], r[2]]); });
+    Object.keys(CUST).forEach(function (k) { CUST[k].sort(function (p, q) { return p[0] - q[0]; }); });
+    var names = Object.keys(T.reduce(function (o, x) { o[x.div] = 1; return o; }, {})).sort(), sel = $('d2div');
+    sel.innerHTML = '<option value="ALL">All divisions</option>' + names.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+    sel.value = names.indexOf(F.div) >= 0 ? F.div : 'ALL'; F.div = sel.value;
+    SAVED_AT = savedAt; SIG = sigOf(json);
+    $('d2msg').hidden = true; $('d2main').hidden = false; render(); setSync();
+  }
+
+  // Fetch from the sheet. With data already on screen this runs in the background and the page stays usable.
+  function refresh(sid, lib) {
+    if (BUSY) return; BUSY = true;
+    if (DATA) setSync('Checking for newer data…');
+    else { $('d2msg').hidden = false; $('d2msg').textContent = 'Loading dashboard…'; $('d2main').hidden = true; }
+    $('d2refresh').disabled = true;
+    // The chart library and the data load at the same time.
+    Promise.all([lib, fetchData(sid)]).then(function (r) {
+      BUSY = false;
+      var json = typeof r[1] === 'string' ? r[1] : JSON.stringify(r[1]), now = Date.now();
+      cachePut({ sid: sid, savedAt: now, json: json });
+      if (!alive()) return;
+      $('d2refresh').disabled = false;
+      if (DATA && sigOf(json) === SIG) { SAVED_AT = now; setSync(); return; }  // nothing changed: keep the page as it is
+      try { apply(json, now); } catch (e) { if (DATA) setSync('Could not read the new data: ' + errText(e), true); else fail(e); }
+    }).catch(function (e) {
+      BUSY = false;
+      if (!alive()) return;
+      $('d2refresh').disabled = false;
+      if (DATA) setSync('Could not refresh (' + errText(e) + '). Showing data fetched at ' + hhmm(SAVED_AT) + '.', true);
+      else fail(e);
+    });
+  }
+
+  function load(force) {
+    var sid = currentSessionId(), lib = loadChartLib();
+    if (force) return refresh(sid, lib);
+    $('d2msg').hidden = false; $('d2msg').textContent = 'Loading dashboard…'; $('d2main').hidden = true;
+    cacheGet().then(function (c) {
+      if (!alive()) return;
+      if (!(c && c.json && sid && c.sid === sid)) return refresh(sid, lib);
+      lib.then(function () {
+        if (!alive()) return;
+        try { apply(c.json, c.savedAt); } catch (e) { DATA = null; return refresh(sid, lib); }
+        if (stale()) refresh(sid, lib);
+      }, fail);
+    });
+  }
+
+  window.init_dashV2 = function () {
+    ROOT = $('d2root');
+    $('d2period').onchange = function () { F.period = this.value; render(); };
+    $('d2div').onchange = function () { F.div = this.value; render(); };
+    $('d2planned').onchange = function () { F.planned = this.checked; render(); };
+    $('d2refresh').onclick = function () { load(true); };
+    // While the dashboard stays open, refresh in the background every CACHE_MIN minutes (only when the tab is visible).
+    if (window.__d2timer) clearInterval(window.__d2timer);
+    window.__d2timer = setInterval(function () {
+      if (!alive()) { clearInterval(window.__d2timer); window.__d2timer = null; return; }
+      if (DATA && !BUSY && document.visibilityState === 'visible' && stale()) refresh(currentSessionId(), loadChartLib());
+    }, 60000);
+    load(false);
+  };
+})();
+</script>
